@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Past Simple Wheel - Write & Spin</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none; /* лучше не трогать, но input должен быть selectable */
+        }
+        body {
+            background: linear-gradient(145deg, #1e2a3a 0%, #0f1a24 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Comic Neue', 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        .game-container {
+            background: rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(4px);
+            border-radius: 70px;
+            padding: 20px 25px 35px 25px;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            position: relative;
+        }
+        .wheel-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        canvas {
+            background: #fef9e8;
+            border-radius: 50%;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.5), 0 0 0 8px #FFD966, 0 0 0 13px #FFB347;
+            max-width: 100%;
+            height: auto;
+            cursor: pointer;
+            display: block;
+            font-family: inherit; /* избегаем курсива */
+        }
+        /* плавающая карточка поверх колеса */
+        .popup-card {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 280px;
+            max-width: 85vw;
+            background: #FFE484;
+            border-radius: 48px;
+            padding: 18px 15px;
+            text-align: center;
+            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.4), 0 8px 12px rgba(0,0,0,0.2);
+            transition: all 0.2s cubic-bezier(0.2, 1.2, 0.4, 1);
+            z-index: 20;
+            backdrop-filter: blur(8px);
+            border: 3px solid white;
+            font-weight: bold;
+        }
+        .popup-card .phrase {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #1f2a2e;
+            word-break: break-word;
+            line-height: 1.3;
+            margin-bottom: 12px;
+            background: none;
+            -webkit-text-fill-color: #1f2a2e;
+        }
+        .popup-card .type-badge {
+            font-size: 1rem;
+            font-weight: bold;
+            background: rgba(0,0,0,0.2);
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 60px;
+            margin-bottom: 12px;
+            color: #2c2b2b;
+        }
+        .input-area {
+            margin: 12px 0;
+        }
+        .input-area input {
+            width: 100%;
+            padding: 12px 14px;
+            font-size: 1rem;
+            font-family: inherit;
+            border-radius: 40px;
+            border: none;
+            outline: none;
+            text-align: center;
+            background: white;
+            color: #1e2a3a;
+            font-weight: 500;
+            box-shadow: inset 0 1px 4px rgba(0,0,0,0.1);
+        }
+        .feedback {
+            font-size: 0.75rem;
+            margin: 6px 0;
+            min-height: 32px;
+            font-weight: normal;
+        }
+        .correct-feedback {
+            color: #006400;
+            background: #e0ffe0;
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 25px;
+        }
+        .wrong-feedback {
+            color: #8b0000;
+            background: #ffe0e0;
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 25px;
+        }
+        .popup-card button {
+            background: #2c3e50;
+            border: none;
+            font-size: 1rem;
+            font-weight: bold;
+            padding: 8px 16px;
+            border-radius: 40px;
+            color: white;
+            cursor: pointer;
+            transition: 0.07s linear;
+            box-shadow: 0 5px 0 #1a2632;
+            font-family: inherit;
+            margin: 5px 5px;
+        }
+        .popup-card button:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #1a2632;
+        }
+        .btn-check {
+            background: #2a9d8f;
+            box-shadow: 0 5px 0 #1e6b5e;
+        }
+        .btn-next {
+            background: #e76f51;
+            box-shadow: 0 5px 0 #bc4e2c;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .hidden-card {
+            display: none;
+        }
+        .pointer {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 28px solid transparent;
+            border-right: 28px solid transparent;
+            border-top: 58px solid #FFD966;
+            filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.3));
+            z-index: 10;
+        }
+        .pointer::after {
+            content: "🎲";
+            position: absolute;
+            font-size: 36px;
+            top: -56px;
+            left: -20px;
+            color: #FFC107;
+            text-shadow: 0 2px 5px black;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0 10px;
+        }
+        .spin-btn {
+            background: radial-gradient(circle at 30% 10%, #FFB347, #FF7E05);
+            border: none;
+            font-size: 2rem;
+            font-weight: bold;
+            font-family: inherit;
+            padding: 12px 35px;
+            border-radius: 60px;
+            color: white;
+            text-shadow: 0 2px 3px #A13E00;
+            box-shadow: 0 12px 0 #A24E00;
+            cursor: pointer;
+            transition: 0.07s linear;
+            letter-spacing: 2px;
+            width: 220px;
+        }
+        .spin-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 6px 0 #A24E00;
+        }
+        .spin-btn:disabled {
+            opacity: 0.6;
+            transform: translateY(0);
+            cursor: not-allowed;
+            filter: grayscale(0.1);
+        }
+        .instruction {
+            font-size: 0.8rem;
+            text-align: center;
+            color: #FFE484;
+            margin-top: 15px;
+            opacity: 0.9;
+            background: rgba(0,0,0,0.3);
+            border-radius: 40px;
+            padding: 6px 12px;
+            width: fit-content;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        @media (max-width: 600px) {
+            .popup-card { width: 260px; padding: 12px 10px; }
+            .phrase { font-size: 1rem; }
+            .input-area input { font-size: 0.85rem; padding: 10px; }
+            .button-group button { font-size: 0.8rem; padding: 6px 12px; }
+            .spin-btn { font-size: 1.5rem; width: 180px; padding: 10px 20px; }
+            .pointer { border-top: 45px solid #FFD966; top: -22px; border-left: 22px solid transparent; border-right: 22px solid transparent; }
+            .pointer::after { font-size: 28px; top: -44px; left: -16px; }
+            .instruction { font-size: 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-container">
+        <div class="wheel-wrapper" id="wheelWrapper">
+            <canvas id="wheelCanvas" width="600" height="600"></canvas>
+            <div class="pointer"></div>
+            <!-- Всплывающая карточка с полем ввода -->
+            <div id="resultPopup" class="popup-card hidden-card">
+                <div class="phrase" id="popupPhrase">I / eat / pizza</div>
+                <div class="type-badge" id="popupType">Affirmative</div>
+                <div class="input-area">
+                    <input type="text" id="sentenceInput" placeholder="Type your sentence here...">
+                </div>
+                <div class="feedback" id="feedbackMsg"></div>
+                <div class="button-group">
+                    <button id="checkAnswerBtn" class="btn-check">✔️ CHECK</button>
+                    <button id="closePopupBtn" class="btn-next">➡️ NEXT ➡️</button>
+                </div>
+            </div>
+        </div>
+        <div class="controls">
+            <button class="spin-btn" id="spinButton">🌀 SPIN! 🌀</button>
+        </div>
+        <div class="instruction">
+            📝 Make a sentence in Past Simple. Write it (or just speak aloud), then press NEXT to continue. You can check your answer first.
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- ДАННЫЕ СЕКТОРОВ ----------
+        const segmentsData = [
+            { subj:"I", verb:"play", obj:"tennis", time:"yesterday", type:"+", fullRaw:"I / play / tennis / yesterday", baseVerb:"play", isIrregular:false },
+            { subj:"She", verb:"watch", obj:"a movie", time:"last night", type:"-", fullRaw:"She / watch / a movie / last night", baseVerb:"watch", isIrregular:false },
+            { subj:"They", verb:"drink", obj:"orange juice", time:"at the party", type:"?", fullRaw:"They / drink / orange juice / at the party", baseVerb:"drink", isIrregular:true },
+            { subj:"He", verb:"eat", obj:"pizza", time:"for dinner", type:"+", fullRaw:"He / eat / pizza / for dinner", baseVerb:"eat", isIrregular:true },
+            { subj:"We", verb:"buy", obj:"souvenirs", time:"last summer", type:"-", fullRaw:"We / buy / souvenirs / last summer", baseVerb:"buy", isIrregular:true },
+            { subj:"My sister", verb:"see", obj:"a rainbow", time:"yesterday", type:"?", fullRaw:"My sister / see / a rainbow / yesterday", baseVerb:"see", isIrregular:true },
+            { subj:"You", verb:"take", obj:"an umbrella", time:"on Monday", type:"+", fullRaw:"You / take / an umbrella / on Monday", baseVerb:"take", isIrregular:true },
+            { subj:"Tom", verb:"read", obj:"a comic", time:"last week", type:"-", fullRaw:"Tom / read / a comic / last week", baseVerb:"read", isIrregular:true },
+            { subj:"The kids", verb:"swim", obj:"in the pool", time:"on holiday", type:"?", fullRaw:"The kids / swim / in the pool / on holiday", baseVerb:"swim", isIrregular:true },
+            { subj:"We", verb:"meet", obj:"friends", time:"at the cafe", type:"+", fullRaw:"We / meet / friends / at the cafe", baseVerb:"meet", isIrregular:true },
+            { subj:"She", verb:"fly", obj:"a kite", time:"in the park yesterday", type:"-", fullRaw:"She / fly / a kite / in the park yesterday", baseVerb:"fly", isIrregular:true },
+            { subj:"They", verb:"study", obj:"English", time:"two days ago", type:"?", fullRaw:"They / study / English / two days ago", baseVerb:"study", isIrregular:false },
+            { subj:"I", verb:"be", obj:"at home", time:"last night", type:"+", fullRaw:"I / be / at home / last night", baseVerb:"be", isIrregular:true }
+        ];
+
+        // Неправильные глаголы: вторая форма (Past Simple)
+        const irregularPast = {
+            "drink": "drank", "eat": "ate", "buy": "bought", "see": "saw", "take": "took",
+            "read": "read", "swim": "swam", "meet": "met", "fly": "flew", "be": "was/were"
+        };
+        // Для глагола be нужно учитывать подлежащее
+        function getPastVerb(verb, subject, isIrregular) {
+            if (verb === "be") {
+                if (subject === "I" || subject === "He" || subject === "She" || subject === "It" || subject === "Tom" || subject === "My sister") return "was";
+                return "were";
+            }
+            if (isIrregular && irregularPast[verb]) return irregularPast[verb];
+            if (!isIrregular) {
+                if (verb === "study") return "studied";
+                if (verb === "play") return "played";
+                if (verb === "watch") return "watched";
+                return verb + "ed";
+            }
+            return verb; // fallback
+        }
+
+        // Генерация правильного ответа для сравнения
+        function getCorrectAnswer(segment) {
+            const subj = segment.subj;
+            const obj = segment.obj;
+            const time = segment.time;
+            const verb = segment.baseVerb;
+            const type = segment.type;
+            const pastForm = getPastVerb(verb, subj, segment.isIrregular);
+            
+            if (type === '+') {
+                return `${subj} ${pastForm} ${obj} ${time}.`;
+            } 
+            else if (type === '-') {
+                // didn't + base form
+                return `${subj} didn't ${verb} ${obj} ${time}.`;
+            } 
+            else if (type === '?') {
+                return `Did ${subj} ${verb} ${obj} ${time}?`;
+            }
+            return "";
+        }
+
+        // Нормализация строки для сравнения (убираем лишние пробелы, точки в конце, приводим к нижнему регистру, но учитываем регистр в начале)
+        function normalizeSentence(sentence) {
+            let trimmed = sentence.trim();
+            // убираем точку в конце для более гибкого сравнения
+            trimmed = trimmed.replace(/\.$/, '');
+            // убираем двойные пробелы
+            trimmed = trimmed.replace(/\s+/g, ' ');
+            // для отрицания также поддерживаем "did not" как эквивалент "didn't"
+            if (trimmed.includes("did not")) {
+                trimmed = trimmed.replace(/did not/g, "didn't");
+            }
+            return trimmed.toLowerCase();
+        }
+        
+        function getNormalizedCorrect(segment) {
+            let correct = getCorrectAnswer(segment);
+            // убираем точку для сравнения, отрицание унифицируем
+            correct = correct.replace(/\.$/, '');
+            correct = correct.replace(/did not/g, "didn't");
+            return correct.toLowerCase();
+        }
+
+        // Проверка пользовательского ввода
+        function validateAnswer(segment, userInput) {
+            if (!userInput.trim()) return { ok: false, msg: "✏️ Type your sentence first!" };
+            const normalizedUser = normalizeSentence(userInput);
+            const normalizedCorrect = getNormalizedCorrect(segment);
+            if (normalizedUser === normalizedCorrect) {
+                return { ok: true, msg: "✅ Perfect! Correct sentence!" };
+            } else {
+                return { ok: false, msg: `❌ Not quite. Correct: ${getCorrectAnswer(segment)}` };
+            }
+        }
+
+        // ---------- ЦВЕТА КОЛЕСА ----------
+        const colorPalette = [
+            "#FF4D4D", "#FFD966", "#6BCB77", "#4D9DE0", "#E86A92", "#FF924C",
+            "#9B5DE5", "#00BBF9", "#FEE440", "#F15BB5", "#00B4D8", "#A7C957", "#FF6D00"
+        ];
+        const SEG_COUNT = segmentsData.length;
+        const ANGLE_PER_SEG = (Math.PI * 2) / SEG_COUNT;
+        
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = 600, height = 600;
+        canvas.width = width; canvas.height = height;
+        let centerX = width/2, centerY = height/2;
+        let radius = 270;
+        
+        let spinning = false;
+        let animFrame = null;
+        let animStartTime = 0;
+        const animDuration = 1800;
+        let currentRotation = 0;
+        let targetRotationDelta = 0;
+        
+        const spinBtn = document.getElementById('spinButton');
+        const popupDiv = document.getElementById('resultPopup');
+        const popupPhrase = document.getElementById('popupPhrase');
+        const popupTypeSpan = document.getElementById('popupType');
+        const closeBtn = document.getElementById('closePopupBtn');
+        const checkBtn = document.getElementById('checkAnswerBtn');
+        const sentenceInput = document.getElementById('sentenceInput');
+        const feedbackSpan = document.getElementById('feedbackMsg');
+        
+        let currentSegment = null;
+        let isPopupVisible = false;
+        
+        // ---------- ЗВУКИ ----------
+        let audioCtx = null;
+        let spinningOsc = null;
+        let spinningGain = null;
+        
+        function initAudio() {
+            if (audioCtx) return;
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            } catch(e) { console.warn("Web Audio not supported"); }
+        }
+        
+        function startSpinSound() {
+            if (!audioCtx || audioCtx.state === 'closed') {
+                initAudio();
+                if (!audioCtx) return;
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().then(() => playSpinSoundInternal()).catch(e=>console.log);
+            } else {
+                playSpinSoundInternal();
+            }
+        }
+        
+        function playSpinSoundInternal() {
+            if (!audioCtx) return;
+            try {
+                if (spinningOsc) {
+                    try { spinningOsc.stop(); } catch(e) {}
+                    spinningOsc = null;
+                }
+                if (spinningGain) spinningGain.disconnect();
+                spinningGain = audioCtx.createGain();
+                spinningGain.gain.setValueAtTime(0.28, audioCtx.currentTime);
+                spinningGain.connect(audioCtx.destination);
+                spinningOsc = audioCtx.createOscillator();
+                spinningOsc.type = 'sawtooth';
+                spinningOsc.frequency.value = 170;
+                spinningOsc.connect(spinningGain);
+                spinningOsc.start();
+                spinningOsc.frequency.setValueAtTime(160, audioCtx.currentTime);
+                spinningOsc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + animDuration/1000);
+                spinningGain.gain.setValueAtTime(0.28, audioCtx.currentTime);
+                spinningGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + animDuration/1000);
+                setTimeout(() => {
+                    if (spinningOsc) { try { spinningOsc.stop(); } catch(e) {} spinningOsc = null; }
+                    if (spinningGain) spinningGain.disconnect();
+                }, animDuration + 150);
+            } catch(err) { console.warn("spin sound", err); }
+        }
+        
+        function playStopSound() {
+            if (!audioCtx) {
+                initAudio();
+                if (!audioCtx) return;
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().then(() => generateStopSound()).catch(()=>{});
+            } else {
+                generateStopSound();
+            }
+        }
+        
+        function generateStopSound() {
+            if (!audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 880;
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(now + 0.3);
+                const beep = audioCtx.createOscillator();
+                const bgain = audioCtx.createGain();
+                beep.type = 'triangle';
+                beep.frequency.value = 1250;
+                bgain.gain.setValueAtTime(0.2, now);
+                bgain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+                beep.connect(bgain);
+                bgain.connect(audioCtx.destination);
+                beep.start();
+                beep.stop(now + 0.2);
+            } catch(e) {}
+        }
+        
+        // Озвучивание типа предложения (Affirmative / Negative / Question)
+        function speakSentenceType(typeLetter) {
+            let message = "";
+            if (typeLetter === '+') message = "Affirmative sentence";
+            else if (typeLetter === '-') message = "Negative sentence";
+            else message = "Question sentence";
+            if (!window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(message);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9;
+            window.speechSynthesis.speak(utterance);
+        }
+        
+        // ---------- ОТРИСОВКА КОЛЕСА (без курсива, чёткий шрифт) ----------
+        function drawWheel(rotationRad) {
+            ctx.clearRect(0, 0, width, height);
+            let startAngle = rotationRad - Math.PI/2;
+            for (let i = 0; i < SEG_COUNT; i++) {
+                const segStart = startAngle + i * ANGLE_PER_SEG;
+                const segEnd = segStart + ANGLE_PER_SEG;
+                const color = colorPalette[i % colorPalette.length];
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, segStart, segEnd);
+                ctx.lineTo(centerX, centerY);
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.strokeStyle = "#FFFFFF";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.save();
+                const midAngle = segStart + ANGLE_PER_SEG / 2;
+                const textRadius = radius * 0.68;
+                const x = centerX + Math.cos(midAngle) * textRadius;
+                const y = centerY + Math.sin(midAngle) * textRadius;
+                const seg = segmentsData[i];
+                let line1 = seg.subj;
+                let line2 = seg.verb + " " + seg.obj;
+                let line3 = seg.time;
+                let symbol = (seg.type === '+') ? '✓' : (seg.type === '-') ? '✗' : '?';
+                line3 += "  " + symbol;
+                if(line2.length > 22) line2 = line2.substring(0,20)+"..";
+                if(line3.length > 24) line3 = line3.substring(0,22)+"..";
+                ctx.font = "bold 15px 'Segoe UI', 'Poppins', system-ui";
+                ctx.fillStyle = "#1F2A2E";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.shadowBlur = 0;
+                // Обводка для читаемости
+                ctx.strokeStyle = "#FFF9E8";
+                ctx.lineWidth = 2.5;
+                ctx.strokeText(line1, x, y-15);
+                ctx.fillText(line1, x, y-15);
+                ctx.font = "500 13px 'Segoe UI', system-ui";
+                ctx.strokeText(line2, x, y+2);
+                ctx.fillText(line2, x, y+2);
+                ctx.font = "bold 12px 'Segoe UI', system-ui";
+                ctx.fillStyle = "#1F2A2E";
+                ctx.strokeText(line3, x, y+19);
+                ctx.fillText(line3, x, y+19);
+                ctx.restore();
+            }
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 48, 0, 2*Math.PI);
+            ctx.fillStyle = "#FFE484";
+            ctx.fill();
+            ctx.strokeStyle = "#E69500";
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 32, 0, 2*Math.PI);
+            ctx.fillStyle = "#FFB347";
+            ctx.fill();
+            ctx.fillStyle = "#5E2E00";
+            ctx.font = "bold 28px 'Segoe UI'";
+            ctx.fillText("⭐", centerX-14, centerY+9);
+        }
+        
+        // Определение сектора под указателем
+        function getSelectedSegmentIndex(rotationRad) {
+            const pointerAngle = -Math.PI / 2;
+            let startRef = rotationRad - Math.PI/2;
+            for (let i = 0; i < SEG_COUNT; i++) {
+                let segStart = startRef + i * ANGLE_PER_SEG;
+                let segEnd = segStart + ANGLE_PER_SEG;
+                let normPointer = ((pointerAngle % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+                let normStart = ((segStart % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+                let normEnd = ((segEnd % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+                if (normStart < normEnd) {
+                    if (normPointer >= normStart && normPointer < normEnd) return i;
+                } else {
+                    if (normPointer >= normStart || normPointer < normEnd) return i;
+                }
+            }
+            return 0;
+        }
+        
+        // Показать карточку с сектором
+        function showPopupForSegment(index) {
+            const seg = segmentsData[index];
+            currentSegment = seg;
+            popupPhrase.innerText = seg.fullRaw;
+            let typeText = (seg.type === '+') ? "✔️ AFFIRMATIVE" : (seg.type === '-') ? "❌ NEGATIVE" : "❓ QUESTION";
+            popupTypeSpan.innerText = typeText;
+            // Яркий случайный фон карточки
+            const randomBright = () => {
+                const hues = [45, 85, 15, 190, 280, 350];
+                const hue = hues[Math.floor(Math.random() * hues.length)];
+                return `hsl(${hue}, 85%, 68%)`;
+            };
+            popupDiv.style.backgroundColor = randomBright();
+            popupDiv.classList.remove('hidden-card');
+            isPopupVisible = true;
+            sentenceInput.value = "";
+            feedbackSpan.innerHTML = "";
+            // Озвучить тип
+            speakSentenceType(seg.type);
+        }
+        
+        function hidePopup() {
+            popupDiv.classList.add('hidden-card');
+            isPopupVisible = false;
+            currentSegment = null;
+        }
+        
+        // Анимация вращения
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+        
+        function startSpinAnimation() {
+            if (spinning) return;
+            if (isPopupVisible) {
+                // Если карточка открыта, не вращаем
+                return;
+            }
+            spinning = true;
+            spinBtn.disabled = true;
+            initAudio();
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().then(() => startSpinSound()).catch(()=>{});
+            } else {
+                startSpinSound();
+            }
+            const spins = 6 + Math.random() * 8;
+            const extraAngle = Math.random() * Math.PI * 2;
+            const deltaRad = spins * 2 * Math.PI + extraAngle;
+            const startRot = currentRotation;
+            targetRotationDelta = deltaRad;
+            animStartTime = performance.now();
+            
+            function step(now) {
+                const elapsed = now - animStartTime;
+                let t = Math.min(1, elapsed / animDuration);
+                const ease = easeOutCubic(t);
+                const newRotation = startRot + targetRotationDelta * ease;
+                currentRotation = newRotation;
+                drawWheel(currentRotation);
+                if (t < 1) {
+                    animFrame = requestAnimationFrame(step);
+                } else {
+                    const finalRotation = startRot + targetRotationDelta;
+                    currentRotation = finalRotation;
+                    drawWheel(currentRotation);
+                    spinning = false;
+                    if (animFrame) cancelAnimationFrame(animFrame);
+                    animFrame = null;
+                    const selectedIdx = getSelectedSegmentIndex(finalRotation);
+                    playStopSound();
+                    // Показать карточку поверх колеса
+                    showPopupForSegment(selectedIdx);
+                    spinBtn.disabled = false;
+                }
+            }
+            if (animFrame) cancelAnimationFrame(animFrame);
+            animFrame = requestAnimationFrame(step);
+        }
+        
+        // ---- Обработчики ----
+        checkBtn.addEventListener('click', () => {
+            if (!currentSegment) return;
+            const userText = sentenceInput.value;
+            const result = validateAnswer(currentSegment, userText);
+            feedbackSpan.innerHTML = `<span class="${result.ok ? 'correct-feedback' : 'wrong-feedback'}">${result.msg}</span>`;
+        });
+        
+        closeBtn.addEventListener('click', () => {
+            if (isPopupVisible) {
+                hidePopup();
+            }
+        });
+        
+        spinBtn.addEventListener('click', () => {
+            if (!spinning && !isPopupVisible) {
+                startSpinAnimation();
+            }
+        });
+        
+        canvas.addEventListener('click', () => {
+            if (!spinning && !isPopupVisible) {
+                startSpinAnimation();
+            }
+        });
+        
+        // Инициализация
+        function init() {
+            currentRotation = Math.random() * Math.PI * 2;
+            drawWheel(currentRotation);
+            hidePopup();
+            const resizeCanvas = () => {
+                let maxSize = Math.min(window.innerWidth - 60, 600);
+                canvas.style.width = `${maxSize}px`;
+                canvas.style.height = `${maxSize}px`;
+                drawWheel(currentRotation);
+            };
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+        }
+        
+        init();
+    })();
+</script>
+</body>
+</html>
